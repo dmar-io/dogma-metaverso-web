@@ -1,0 +1,76 @@
+<!doctype html>
+<!--
+  Carregador do Metaverso DOGMA. Fica no site, em /jogo/index.html, e não
+  muda mais: cada versão nova do jogo chega sozinha pelo GitHub.
+
+  1. Lê o versao.json no endereço CDN (as versões publicadas pelo GitHub Actions).
+  2. Carrega o iniciar.js da pasta dessa versão, que abre o jogo nesta página.
+
+  A página tem de ser do próprio site (mesma origem das rotas /api/...): é
+  assim que a sessão de quem está conectado chega ao jogo. Por isso o jogo não
+  abre num iframe de outro endereço.
+
+  CDN: a página (GitHub Pages) do repositório público das versões,
+  github.com/dmar-io/dogma-metaverso-web.
+  Sem cache: este arquivo deve ir com "Cache-Control: no-cache".
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>DOGMA · Metaverso</title>
+<style>
+html, body { margin: 0; height: 100%; background: #10120f; color: #d6dad0; overflow: hidden; }
+#dogma-aviso { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  padding: 16px; box-sizing: border-box; text-align: center; font: 14px/1.5 monospace; letter-spacing: .12em; color: #7a8272; }
+</style>
+</head>
+<body>
+<div id="dogma-aviso">CARREGANDO O METAVERSO</div>
+<script>
+(function () {
+	'use strict';
+	var CDN = 'https://dmar-io.github.io/dogma-metaverso-web';
+
+	// Só no computador de quem desenvolve dá para apontar outro endereço
+	// (?cdn=...). No site, nunca: seria abrir a página para código de fora.
+	var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+	var pedido = new URLSearchParams(location.search).get('cdn');
+	if (local && pedido) {
+		CDN = pedido;
+	}
+	CDN = CDN.replace(/\/+$/, '');
+
+	function aviso(txt) {
+		var a = document.getElementById('dogma-aviso');
+		if (a) {
+			a.textContent = txt;
+		}
+	}
+
+	fetch(CDN + '/versao.json', { cache: 'no-store' })
+		.then(function (r) {
+			if (!r.ok) {
+				throw new Error('versao.json ' + r.status);
+			}
+			return r.json();
+		})
+		.then(function (v) {
+			if (!/^v[0-9]+$/.test(String(v.pasta))) {
+				throw new Error('versao.json sem pasta');
+			}
+			window.DOGMA_JOGO = { cdn: CDN, versao: String(v.versao), pasta: v.pasta, base: CDN + '/' + v.pasta + '/' };
+			var s = document.createElement('script');
+			s.crossOrigin = 'anonymous';
+			s.src = window.DOGMA_JOGO.base + 'iniciar.js';
+			s.onerror = function () { aviso('Não deu para abrir o Metaverso agora. Recarregue a página em instantes.'); };
+			document.body.appendChild(s);
+		})
+		.catch(function (e) {
+			console.error(e);
+			aviso('Não deu para abrir o Metaverso agora. Recarregue a página em instantes.');
+		});
+}());
+</script>
+</body>
+</html>
